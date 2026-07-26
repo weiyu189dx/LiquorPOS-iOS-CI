@@ -27,12 +27,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          developer_dir="$(find /Applications -maxdepth 3 -path '*/Xcode_16*.app/Contents/Developer' -print | sort -V | tail -1)"
-          if [[ -z "${developer_dir}" ]]; then
-            echo "::error::No Xcode 16 installation is available on this runner."
+          developer_dir="$(xcode-select -p)"
+          if [[ -z "${developer_dir}" || ! -d "${developer_dir}" ]]; then
+            developer_dir="$(find /Applications -maxdepth 3 -path '*/Xcode*.app/Contents/Developer' -print | sort -V | tail -1)"
+          fi
+          if [[ -z "${developer_dir}" || ! -d "${developer_dir}" ]]; then
+            echo "::error::No usable Xcode installation is available on this runner."
             exit 1
           fi
           sudo xcode-select -s "${developer_dir}"
+          echo "Using ${developer_dir}"
           xcodebuild -version
 
       - name: Install XcodeGen
