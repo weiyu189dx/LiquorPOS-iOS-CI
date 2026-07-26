@@ -1,0 +1,122 @@
+name: iOS Public CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ios-public-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          developer_dir="$(find /Applications -maxdepth 2 -path '*/Xcode_16*.app/Contents/Developer' -print | sort -V | tail -1)"
+          if [[ -z "${developer_dir}" ]]; then
+            echo "::error::No Xcode 16 installation is available on this runner."
+            exit 1
+          fi
+          sudo xcode-select -s "${developer_dir}"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew install xcodegen
+          xcodegen version
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Resolve simulator
+        id: simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          udid="$(xcrun simctl list devices available --json | python3 ios/scripts/resolve_simulator.py)"
+          test -n "${udid}"
+          echo "destination=platform=iOS Simulator,id=${udid}" >> "${GITHUB_OUTPUT}"
+          xcrun simctl boot "${udid}" || true
+          xcrun simctl bootstatus "${udid}" -b
+
+      - name: Build for testing
+        working-directory: ios
+        shell: bash
+        run: |
+          set -eo pipefail
+          mkdir -p build
+          xcodebuild build-for-testing \
+            -scheme LiquorPOS \
+            -destination '${{ steps.simulator.outputs.destination }}' \
+            -derivedDataPath DerivedData \
+            -resultBundlePath build/build.xcresult 2>&1 | tee build/build.log
+
+      - name: Run unit tests
+        working-directory: ios
+        shell: bash
+        run: |
+          set -eo pipefail
+          xcodebuild test-without-building \
+            -scheme LiquorPOS \
+            -destination '${{ steps.simulator.outputs.destination }}' \
+            -derivedDataPath DerivedData \
+            -only-testing:LiquorPOSTests \
+            -resultBundlePath build/unit-tests.xcresult 2>&1 | tee build/unit-tests.log
+
+      - name: Run public UI smoke test
+        working-directory: ios
+        shell: bash
+        env:
+          UI_SCREENSHOT_DIR: ${{ github.workspace }}/ios/build/screenshots
+          CI_BACKEND_ENABLED: "false"
+        run: |
+          set -eo pipefail
+          mkdir -p build/screenshots
+          xcodebuild test-without-building \
+            -scheme LiquorPOS \
+            -destination '${{ steps.simulator.outputs.destination }}' \
+            -derivedDataPath DerivedData \
+            -only-testing:LiquorPOSUITests/SmokeTest \
+            -resultBundlePath build/ui-smoke.xcresult 2>&1 | tee build/ui-smoke.log
+
+      - name: Validate generic iOS device build
+        working-directory: ios
+        shell: bash
+        run: |
+          set -eo pipefail
+          xcodebuild build \
+            -scheme LiquorPOS \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath DerivedDataDevice \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/device-build.log
+
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-public-ci-results
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            ios/build/*.xcresult
+            ios/build/*.log
+            ios/build/screenshots/*.png

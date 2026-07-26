@@ -1,0 +1,73 @@
+name: LiquorPOS
+options:
+  bundleIdPrefix: com.liquorpos
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    DEVELOPMENT_TEAM: ""
+targets:
+  LiquorPOS:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: LiquorPOS
+        excludes:
+          - "Preview Content"
+    resources:
+      - path: LiquorPOS/Assets.xcassets
+      - path: LiquorPOS/Info.plist
+    settings:
+      base:
+        INFOPLIST_FILE: LiquorPOS/Info.plist
+        PRODUCT_NAME: LiquorPOS
+        PRODUCT_BUNDLE_IDENTIFIER: com.liquorpos.ios
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        SWIFT_EMIT_LOC_STRINGS: YES
+        # 让单元测试可通过 @testable 访问 app 内部符号，并避免
+        # "Multiple commands produce LiquorPOS.swiftmodule"（测试宿主重复 copy 模块接口）。
+        SWIFT_ENABLE_TESTING: YES
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
+    scheme:
+      testTargets:
+        - LiquorPOSTests
+        - LiquorPOSUITests
+  LiquorPOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - LiquorPOSTests
+    dependencies:
+      - target: LiquorPOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.liquorpos.iosTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LiquorPOS.app/LiquorPOS"
+        # 让单元测试动态链接到宿主 App 的已编译模块，而非重新 copy 模块接口
+        # （与 app 的 SWIFT_ENABLE_TESTING 配合，消除 "Multiple commands produce .swiftmodule"）。
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+  LiquorPOSUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: LiquorPOSUITests
+    dependencies:
+      - target: LiquorPOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.liquorpos.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        # UI 测试是黑盒，通过 TEST_TARGET_NAME 指向被测 App，避免重复产出 App 模块接口。
+        TEST_TARGET_NAME: LiquorPOS

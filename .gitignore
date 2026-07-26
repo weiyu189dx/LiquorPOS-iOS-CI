@@ -1,0 +1,6 @@
+ios/LiquorPOS.xcodeproj/
+ios/DerivedData*/
+ios/build/
+*.xcresult
+*.log
+.DS_Store
