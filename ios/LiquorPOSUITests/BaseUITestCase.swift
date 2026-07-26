@@ -52,18 +52,24 @@ class BaseUITestCase: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
 
-        guard let dir = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"] else {
-            print("attachScreenshot[\(name)]: UI_SCREENSHOT_DIR not set, skip file write")
-            return
+        // 截图落盘目录：优先 UI_SCREENSHOT_DIR（由 scheme Test 动作注入，CI 下即 ios/build/screenshots）；
+        // 若 env 缺失（个别环境不会转发），回退到 <CWD>/build/screenshots 兜底。
+        let dir: String
+        if let envDir = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"], !envDir.isEmpty {
+            dir = envDir
+        } else {
+            let cwd = FileManager.default.currentDirectoryPath
+            dir = (cwd as NSString).appendingPathComponent("build/screenshots")
+            print("attachScreenshot[\(name)]: UI_SCREENSHOT_DIR unset, fallback CWD -> \(dir)")
         }
         let fm = FileManager.default
-        try? fm.createDirectory(at: URL(fileURLWithPath: dir), withIntermediateDirectories: true)
-        let url = URL(fileURLWithPath: dir).appendingPathComponent("\(name).png")
         do {
+            try fm.createDirectory(at: URL(fileURLWithPath: dir), withIntermediateDirectories: true)
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(name).png")
             try screenshot.pngRepresentation.write(to: url)
             print("attachScreenshot[\(name)]: wrote \(url.path)")
         } catch {
-            print("attachScreenshot[\(name)]: write FAILED \(error.localizedDescription) -> \(url.path)")
+            print("attachScreenshot[\(name)]: write FAILED \(error.localizedDescription) -> \(dir)")
         }
     }
 }

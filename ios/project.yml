@@ -40,6 +40,12 @@ targets:
       testTargets:
         - LiquorPOSTests
         - LiquorPOSUITests
+      test:
+        # 视觉回归：把截图落盘目录注入测试进程环境（Xcode 会可靠转发 scheme Test 动作
+        # 的环境变量到测试进程；$(SRCROOT) 在测试时展开为 ios/，即 ios/build/screenshots，
+        # 与公开 CI 步骤读取路径一致）。attachScreenshot 也会在 env 缺失时回退到 CWD/build/screenshots。
+        environmentVariables:
+          UI_SCREENSHOT_DIR: $(SRCROOT)/build/screenshots
   LiquorPOSTests:
     type: bundle.unit-test
     platform: iOS
