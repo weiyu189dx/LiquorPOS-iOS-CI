@@ -42,16 +42,28 @@ class BaseUITestCase: XCTestCase {
     /// 把当前界面截图作为 XCTAttachment 写入 xcresult，并在设了 UI_SCREENSHOT_DIR 时
     /// 同时写成 PNG 到已知目录（便于 Artifact 单独下载比对，不依赖从 .xcresult 导出）。
     func attachScreenshot(named name: String) {
-        guard app.state == .runningForeground else { return }
+        guard app.state == .runningForeground else {
+            print("attachScreenshot[\(name)]: skipped, app not runningForeground")
+            return
+        }
         let screenshot = app.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
 
-        if let dir = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"] {
-            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(name).png")
-            try? screenshot.pngRepresentation.write(to: url)
+        guard let dir = ProcessInfo.processInfo.environment["UI_SCREENSHOT_DIR"] else {
+            print("attachScreenshot[\(name)]: UI_SCREENSHOT_DIR not set, skip file write")
+            return
+        }
+        let fm = FileManager.default
+        try? fm.createDirectory(at: URL(fileURLWithPath: dir), withIntermediateDirectories: true)
+        let url = URL(fileURLWithPath: dir).appendingPathComponent("\(name).png")
+        do {
+            try screenshot.pngRepresentation.write(to: url)
+            print("attachScreenshot[\(name)]: wrote \(url.path)")
+        } catch {
+            print("attachScreenshot[\(name)]: write FAILED \(error.localizedDescription) -> \(url.path)")
         }
     }
 }

@@ -121,6 +121,21 @@ jobs:
             -only-testing:LiquorPOSUITests/SmokeTest \
             -resultBundlePath build/ui-smoke.xcresult 2>&1 | tee build/ui-smoke.log
 
+      - name: Visual regression (Gold Image) check
+        working-directory: ios
+        shell: bash
+        run: |
+          set -eo pipefail
+          echo "=== screenshots dir ==="
+          ls -la build/screenshots || echo "(no screenshots dir)"
+          echo "=== UI_SCREENSHOT_DIR ==="
+          echo "${UI_SCREENSHOT_DIR:-<unset>}"
+          python3 -m pip install --quiet pillow
+          python3 scripts/visual_regression_check.py \
+            --baseline LiquorPOSUITests/__Snapshots__/baseline/smoke_first_screen.png \
+            --actual build/screenshots/smoke_first_screen.png \
+            --threshold 0.03 --crop-top 70 --bootstrap
+
       - name: Validate generic iOS device build
         working-directory: ios
         shell: bash
