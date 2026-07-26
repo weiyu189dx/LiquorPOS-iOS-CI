@@ -130,7 +130,7 @@ jobs:
           ls -la build/screenshots || echo "(no screenshots dir)"
           echo "=== UI_SCREENSHOT_DIR ==="
           echo "${UI_SCREENSHOT_DIR:-<unset>}"
-          python3 -m pip install --quiet pillow
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --user pillow 2>/dev/null || python3 -m pip install --quiet pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
           python3 scripts/visual_regression_check.py \
             --baseline LiquorPOSUITests/__Snapshots__/baseline/smoke_first_screen.png \
             --actual build/screenshots/smoke_first_screen.png \
