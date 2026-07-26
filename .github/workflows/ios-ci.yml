@@ -13,6 +13,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   build-and-test:
@@ -133,6 +134,7 @@ jobs:
 
       - name: Upload diagnostics
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ios-public-ci-results
